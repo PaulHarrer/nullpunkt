@@ -1,0 +1,76 @@
+[package]
+name = "nullpunkt-db-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "UI-independent database driver core for Nullpunkt (PostgreSQL first)."
+publish = false
+
+[lib]
+name = "db_core"
+path = "src/lib.rs"
+
+[features]
+default = ["postgres"]
+# Real PostgreSQL driver (tokio-postgres + rustls/ring). Read-only layers and
+# SQL guardrails are always compiled; only the network driver is gated.
+postgres = [
+    "dep:tokio-postgres",
+    "dep:tokio-postgres-rustls",
+    "dep:rustls",
+    "dep:rustls-platform-verifier",
+    "dep:rustls-pemfile",
+    "ssh",
+]
+# SSH tunneling for the PostgreSQL driver (russh/ring, no OpenSSL).
+ssh = ["dep:russh"]
+# MySQL/MariaDB driver (mysql_async + rustls/ring). Requires the SQL guardrails
+# and the shared SSH tunnel support.
+mysql = ["dep:mysql_async", "ssh"]
+sqlite = []
+mssql = []
+# OS keyring-backed SecretStore (keyring v3, native backends only, no OpenSSL).
+keyring = ["dep:keyring"]
+
+[dependencies]
+tokio = { workspace = true }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+secrecy = { workspace = true }
+uuid = { workspace = true }
+futures-util = { workspace = true }
+csv = { workspace = true }
+tracing = { workspace = true }
+tokio-postgres = { workspace = true, optional = true }
+tokio-postgres-rustls = { workspace = true, optional = true }
+mysql_async = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
+rustls-platform-verifier = { workspace = true, optional = true }
+rustls-pemfile = { workspace = true, optional = true }
+russh = { workspace = true, optional = true }
+keyring = { workspace = true, optional = true, features = [
+    "windows-native",
+    "apple-native",
+    "linux-native-sync-persistent",
+    "crypto-rust",
+] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+tempfile = { workspace = true }
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
+hmac = "0.13"
+sha1 = "0.11"
+
+[[test]]
+name = "postgres_it"
+path = "tests/postgres_it.rs"
+required-features = ["postgres"]
+
+[[test]]
+name = "mysql_it"
+path = "tests/mysql_it.rs"
+required-features = ["mysql"]

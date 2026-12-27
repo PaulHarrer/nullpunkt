@@ -1,0 +1,563 @@
+# cargo-about configuration for THIRD-PARTY-LICENSES.md (notices for the
+# distributed nullpunkt Windows binary).
+#
+# Regenerate from the repository root after dependency changes:
+#   cargo about generate --manifest-path crates/app/Cargo.toml \
+#     --target x86_64-pc-windows-msvc --locked \
+#     --output-file THIRD-PARTY-LICENSES.md about.hbs
+#
+# Scope: normal (runtime) dependencies of the nullpunkt app crate for
+# x86_64-pc-windows-msvc, transitive included, dev/build dependencies ignored.
+
+accepted = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "CDLA-Permissive-2.0",
+    "MPL-2.0",
+    "OFL-1.1",
+]
+
+targets = ["x86_64-pc-windows-msvc"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+
+# `private.ignore` is intentionally NOT enabled: it also drops third-party crates
+# whose Cargo.toml sets `publish = false` (seven Rune crates and rune-i18n), which
+# are linked into the binary. The nullpunkt workspace crates are filtered in about.hbs.
+
+# keyed_priority_queue 0.4.2 ships without its LICENSE.md in the published crate;
+# the checksum is for LICENSE.md at its published git commit
+# 2656a970a1ff174010bb8ebfb676f922d2d59599 (from .cargo_vcs_info.json):
+#   Copyright (c) 2019 Angelicos Phosphoros
+[keyed_priority_queue.clarify]
+license = "MIT"
+
+[[keyed_priority_queue.clarify.git]]
+path = "LICENSE.md"
+checksum = "824f627ec8266fa82057490c3d0982c9b327dca9de1c3c77ebb0128a13621a13"
+
+# The nullpunkt workspace crates stay in cargo-about's graph because they are
+# path dependencies of nullpunkt; accept their GPL-3.0-only expression only for
+# them and omit them (and the GPL text block) in about.hbs.
+[nullpunkt]
+accepted = ["GPL-3.0-only"]
+
+[nullpunkt-app-core]
+accepted = ["GPL-3.0-only"]
+
+[nullpunkt-db-core]
+accepted = ["GPL-3.0-only"]
+
+# Rune workspace crate (procwatch, publish = false); real license text is the
+# repository-root LICENSE.
+[procwatch.clarify]
+license = "MIT"
+
+[[procwatch.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune.clarify]
+license = "MIT"
+
+[[rune.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-a11y.clarify]
+license = "MIT"
+
+[[rune-a11y.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-alloc.clarify]
+license = "MIT"
+
+[[rune-alloc.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-base64.clarify]
+license = "MIT"
+
+[[rune-base64.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-codecs.clarify]
+license = "MIT"
+
+[[rune-codecs.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-core.clarify]
+license = "MIT"
+
+[[rune-core.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-cpu-boot.clarify]
+license = "MIT"
+
+[[rune-cpu-boot.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-deflate.clarify]
+license = "MIT"
+
+[[rune-deflate.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-devtools.clarify]
+license = "MIT"
+
+[[rune-devtools.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-edit.clarify]
+license = "MIT"
+
+[[rune-edit.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-el.clarify]
+license = "MIT"
+
+[[rune-el.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-font.clarify]
+license = "MIT"
+
+[[rune-font.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-gpu.clarify]
+license = "MIT"
+
+[[rune-gpu.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-headless.clarify]
+license = "MIT"
+
+[[rune-headless.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-host.clarify]
+license = "MIT"
+
+[[rune-host.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-http.clarify]
+license = "MIT"
+
+[[rune-http.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-i18n.clarify]
+license = "MIT"
+
+[[rune-i18n.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-image.clarify]
+license = "MIT"
+
+[[rune-image.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-jpeg.clarify]
+license = "MIT"
+
+[[rune-jpeg.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-json.clarify]
+license = "MIT"
+
+[[rune-json.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-justify.clarify]
+license = "MIT"
+
+[[rune-justify.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-kit.clarify]
+license = "MIT"
+
+[[rune-kit.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-kit-core.clarify]
+license = "MIT"
+
+[[rune-kit-core.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-layout.clarify]
+license = "MIT"
+
+[[rune-layout.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-media-av.clarify]
+license = "MIT"
+
+[[rune-media-av.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-media-surface.clarify]
+license = "MIT"
+
+[[rune-media-surface.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-motion.clarify]
+license = "MIT"
+
+[[rune-motion.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-paint.clarify]
+license = "MIT"
+
+[[rune-paint.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-present.clarify]
+license = "MIT"
+
+[[rune-present.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-preview.clarify]
+license = "MIT"
+
+[[rune-preview.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-render-core.clarify]
+license = "MIT"
+
+[[rune-render-core.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-render-fx.clarify]
+license = "MIT"
+
+[[rune-render-fx.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-runtime.clarify]
+license = "MIT"
+
+[[rune-runtime.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-runtime-a11y.clarify]
+license = "MIT"
+
+[[rune-runtime-a11y.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-runtime-paint.clarify]
+license = "MIT"
+
+[[rune-runtime-paint.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-sha.clarify]
+license = "MIT"
+
+[[rune-sha.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-shape.clarify]
+license = "MIT"
+
+[[rune-shape.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-shell.clarify]
+license = "MIT"
+
+[[rune-shell.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-spell.clarify]
+license = "MIT"
+
+[[rune-spell.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-staging.clarify]
+license = "MIT"
+
+[[rune-staging.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-text.clarify]
+license = "MIT"
+
+[[rune-text.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-text-raster.clarify]
+license = "MIT"
+
+[[rune-text-raster.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-text-types.clarify]
+license = "MIT"
+
+[[rune-text-types.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-theme-opencode.clarify]
+license = "MIT"
+
+[[rune-theme-opencode.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-time.clarify]
+license = "MIT"
+
+[[rune-time.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-transfer.clarify]
+license = "MIT"
+
+[[rune-transfer.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-unicode.clarify]
+license = "MIT"
+
+[[rune-unicode.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-update.clarify]
+license = "MIT"
+
+[[rune-update.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-vector.clarify]
+license = "MIT"
+
+[[rune-vector.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-webp.clarify]
+license = "MIT"
+
+[[rune-webp.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-wgsl.clarify]
+license = "MIT"
+
+[[rune-wgsl.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-wgsl-gpu.clarify]
+license = "MIT"
+
+[[rune-wgsl-gpu.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-win-com.clarify]
+license = "MIT"
+
+[[rune-win-com.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-window.clarify]
+license = "MIT"
+
+[[rune-window.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# Rune workspace crate; real license text is the repository-root LICENSE.
+[rune-zstd.clarify]
+license = "MIT"
+
+[[rune-zstd.clarify.git]]
+path = "LICENSE"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+# rune-highlights: MIT crate code + vendored Apache-2.0 @pierre/highlights (vendor/LICENSE.md).
+[rune-highlights.clarify]
+license = "MIT AND Apache-2.0"
+
+[[rune-highlights.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+[[rune-highlights.clarify.files]]
+path = "vendor/LICENSE.md"
+license = "Apache-2.0"
+checksum = "13d92be18d5ceac526f33cc96b6902a14d168f3e1d4b16be738f0fa70da7fe98"
+
+# rune-svg: MIT crate code + BSD-3-Clause path stroker (LICENSE-BSD-3-CLAUSE).
+[rune-svg.clarify]
+license = "MIT AND BSD-3-Clause"
+
+[[rune-svg.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+[[rune-svg.clarify.files]]
+path = "LICENSE-BSD-3-CLAUSE"
+license = "BSD-3-Clause"
+checksum = "5fb1e4a535731721f4ce7d0518479f928a154abb12147a958e372055bd1639d9"
+
+# rune-text-fonts: MIT crate code + embedded Inter and IBM Plex Mono fonts under OFL-1.1.
+[rune-text-fonts.clarify]
+license = "MIT AND OFL-1.1"
+
+[[rune-text-fonts.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+[[rune-text-fonts.clarify.files]]
+path = "assets/Inter-LICENSE.txt"
+license = "OFL-1.1"
+checksum = "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+
+[[rune-text-fonts.clarify.files]]
+path = "assets/IBMPlexMono-LICENSE.txt"
+license = "OFL-1.1"
+checksum = "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+
+# rune-win32: Rune MIT license + the bundled windows-rs-derived LICENSE-MIT (Microsoft).
+[rune-win32.clarify]
+license = "MIT"
+
+[[rune-win32.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+
+[[rune-win32.clarify.files]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"

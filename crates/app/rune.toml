@@ -1,0 +1,20 @@
+[dev]
+bin = "nullpunkt"
+
+[bundle]
+package = "nullpunkt"
+bin = "nullpunkt"
+name = "Nullpunkt"
+id = "app.nullpunkt.client"
+icon = "assets/icon.png"
+category = "DeveloperTool"
+copyright = "Nullpunkt contributors"
+publisher = "CN=Nullpunkt"
+# Windows default: portable directory, deterministic zip, and the self-extracting
+# `win-setup` installer (Rune does not ship msi/nsis builders).
+# On macOS pass `--format app --format app-zip` (or `--format dmg`) and on Linux
+# `--format linux-dir --format tar-gz --format deb` (or `--format appimage`):
+# formats are validated against the host/target OS.
+formats = ["win-dir", "win-zip", "win-setup"]
+shortcut_basename = "Nullpunkt"
+resources = ["../../LICENSE", "../../THIRD-PARTY-NOTICES.md", "../../THIRD-PARTY-LICENSES.md"]

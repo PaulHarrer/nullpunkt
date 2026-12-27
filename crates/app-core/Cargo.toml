@@ -1,0 +1,30 @@
+[package]
+name = "nullpunkt-app-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "UI-independent application core for Nullpunkt (profiles, sessions, MCP, backup)."
+publish = false
+
+[lib]
+name = "app_core"
+path = "src/lib.rs"
+
+[dependencies]
+nullpunkt-db-core = { path = "../db-core", features = ["mysql"] }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+secrecy = { workspace = true }
+uuid = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+dirs = { workspace = true }
+getrandom = { workspace = true }
+flate2 = { workspace = true }
+tempfile = { workspace = true }
+
+[dev-dependencies]
+async-trait = { workspace = true }

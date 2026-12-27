@@ -1,0 +1,35 @@
+# Third-Party Licenses
+
+This file lists the third-party Rust crates linked into the distributed
+`nullpunkt` Windows binary, with the license text that applies to each. It is
+generated from `Cargo.lock` by [cargo-about](https://github.com/EmbarkStudios/cargo-about)
+with `about.toml` and `about.hbs`; do not edit it by hand. Regenerate it after
+dependency changes.
+
+Bundled non-Rust assets (fonts, icons, lexer data, cursor bitmaps) and the
+application's own license are covered in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+and [LICENSE](LICENSE).
+
+Crates without a `repository` field in their `Cargo.toml` are the Rune git
+dependencies from [https://github.com/anomalyco/rune](https://github.com/anomalyco/rune);
+their exact Cargo git source is listed as well.
+{{#each licenses}}
+{{#ne id "GPL-3.0-only"}}
+
+{{#if first_of_kind}}
+## {{{name}}} (`{{{id}}}`)
+{{/if}}
+
+Used by:
+
+{{#each used_by}}
+{{#unless (or (eq crate.name "nullpunkt") (or (eq crate.name "nullpunkt-app-core") (eq crate.name "nullpunkt-db-core")))}}
+- `{{{crate.name}}}` `{{{crate.version}}}` — {{#if crate.repository}}[{{{crate.repository}}}]({{{crate.repository}}}){{else}}[https://github.com/anomalyco/rune](https://github.com/anomalyco/rune) (git source `{{{crate.source}}}`){{/if}}
+{{/unless}}
+{{/each}}
+
+````````text
+{{{text}}}
+````````
+{{/ne}}
+{{/each}}

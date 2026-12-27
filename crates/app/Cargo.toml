@@ -1,0 +1,44 @@
+[package]
+name = "nullpunkt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Nullpunkt native desktop UI built on Rune."
+publish = false
+
+[lib]
+name = "nullpunkt_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nullpunkt"
+path = "src/main.rs"
+
+[dependencies]
+nullpunkt-app-core = { path = "../app-core" }
+nullpunkt-db-core = { path = "../db-core", features = ["postgres", "mysql", "keyring"] }
+rune = { workspace = true }
+rune-i18n = { workspace = true, features = ["runtime"] }
+rune-kit = { workspace = true }
+rune-theme-opencode = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+secrecy = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+dirs = { workspace = true }
+jiff = "0.2"
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[build-dependencies]
+rune-i18n = { workspace = true, features = ["codegen"] }
+
+[target.'cfg(windows)'.dependencies]
+rune-update = { workspace = true }
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"

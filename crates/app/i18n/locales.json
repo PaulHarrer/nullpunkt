@@ -1,0 +1,7 @@
+{
+  "layers": ["common", "errors", "shell", "manager", "settings", "backup", "grid", "sql"],
+  "locales": [
+    { "id": "en", "tag": "en", "label": "English" },
+    { "id": "de", "tag": "de", "label": "Deutsch" }
+  ]
+}
