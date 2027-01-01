@@ -24,9 +24,6 @@
 //! installs that are not owned by a Nullpunkt `win-setup` installation
 //! (`install.json` receipt or Apps & features entry absent, e.g. running from
 //! `target\release` or a portable `win-zip` folder).
-//!
-//! This module only exposes state and the restart action; the titlebar button
-//! UI lives in a later step.
 
 use std::path::Path;
 
