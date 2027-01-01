@@ -345,7 +345,15 @@ pub fn cell_menu(s: &AppState, tab_id: &str, k: &'static Kit, layer: &mut Vec<El
         return;
     };
     let owner = menu.owner.clone();
-    Menu::new("grid-cell-menu")
+    let query_target = grid
+        .selection()
+        .and_then(|selection| grid.columns().get(selection.col))
+        .and_then(|column| column.foreign_key.as_ref())
+        .map(|fk| (fk.schema.clone(), fk.table.clone()));
+    let can_query = query_target
+        .as_ref()
+        .is_some_and(|_| s.grid_can_open_referenced_row(&menu.owner));
+    let mut menu_el = Menu::new("grid-cell-menu")
         .label(t!("grid.table.cell_menu_a11y"))
         .open(true)
         .at(menu.point.x, menu.point.y)
@@ -353,12 +361,33 @@ pub fn cell_menu(s: &AppState, tab_id: &str, k: &'static Kit, layer: &mut Vec<El
         .item(
             MenuItem::new(t!("common.action.copy"))
                 .key("grid-cell-copy")
-                .on_select_tx(move |s: &mut AppState, tx: &mut Tx| {
-                    s.grid_copy_selected(&owner, tx);
-                    s.cell_menu = None;
-                    tx.instant();
+                .on_select_tx({
+                    let owner = owner.clone();
+                    move |s: &mut AppState, tx: &mut Tx| {
+                        s.grid_copy_selected(&owner, tx);
+                        s.cell_menu = None;
+                        tx.instant();
+                    }
                 }),
-        )
+        );
+    if let Some((schema, table)) = query_target {
+        let query_owner = owner.clone();
+        menu_el = menu_el.item(
+            MenuItem::new(tf!(
+                "grid.table.query_referenced",
+                schema = schema,
+                table = table
+            ))
+            .key("grid-cell-open-referenced")
+            .aria_disabled(!can_query)
+            .on_select_tx(move |s: &mut AppState, tx: &mut Tx| {
+                s.grid_open_referenced_row(&query_owner, tx);
+                s.cell_menu = None;
+                tx.instant();
+            }),
+        );
+    }
+    menu_el
         .on_close(|s: &mut AppState| s.cell_menu = None)
         .build_overlay(k, layer);
 }

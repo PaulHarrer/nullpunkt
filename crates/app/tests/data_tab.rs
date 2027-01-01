@@ -293,6 +293,142 @@ fn right_click_menu_copies_the_clicked_cell() {
 }
 
 #[test]
+fn right_click_menu_queries_the_referenced_row() {
+    let mut rt = runtime(test_support::demo_data_state());
+    rt.frame(0.0);
+    let (row, col) = (2, 1);
+    let orders_tab = rt.state.active_tab_id().expect("orders tab").to_string();
+    let expected_value = active_data_tab(&rt)
+        .page
+        .as_ref()
+        .unwrap()
+        .raw(row, col)
+        .unwrap()
+        .to_string();
+    let expected_sql =
+        format!("SELECT * FROM \"public\".\"customers\" WHERE \"id\" = '{expected_value}';");
+    let rect = rt
+        .elements()
+        .into_iter()
+        .filter(|e| e.role == "gridcell" && !e.exiting)
+        .nth(row * 10 + col)
+        .expect("grid cell")
+        .rect;
+    let point = (rect[0] + 14.0, rect[1] + rect[3] / 2.0);
+
+    right_click(&mut rt, point);
+    assert_eq!(
+        active_data_tab(&rt).selection,
+        Some(GridCoordinate::new(row, col))
+    );
+    assert!(rt.find("grid-cell-copy").is_some(), "menu is open");
+    assert!(
+        rt.find("grid-cell-open-referenced").is_some(),
+        "FK cell offers the referenced-row item"
+    );
+
+    rt.click("grid-cell-open-referenced");
+    rt.frame(DT);
+    assert!(rt.state.cell_menu.is_none(), "menu closes after the action");
+    let new_tab = rt.state.active_tab_id().expect("new sql tab").to_string();
+    assert_ne!(new_tab, orders_tab);
+    let session = test_support::demo_session_id();
+    assert_eq!(rt.state.conn.active_session, Some(session));
+    let tab = rt
+        .state
+        .tabs
+        .tabs(session)
+        .iter()
+        .find(|tab| tab.id == new_tab)
+        .expect("new tab in the same session");
+    assert_eq!(tab.kind, TabKind::Sql);
+    assert_eq!(tab.sql.as_deref(), Some(expected_sql.as_str()));
+    assert!(
+        rt.state.data_tabs.contains_key(&orders_tab),
+        "source data tab stays open"
+    );
+    assert!(
+        rt.state
+            .tabs
+            .tabs(session)
+            .iter()
+            .any(|tab| tab.id == orders_tab),
+        "source data tab remains in the strip"
+    );
+    let sql_state = rt.state.sql_tab(&new_tab).expect("new sql tab state");
+    assert_eq!(sql_state.edit.text, expected_sql);
+    assert!(
+        sql_state.running || sql_state.outcome.is_some(),
+        "the query was started"
+    );
+}
+
+#[test]
+fn right_click_referenced_row_reports_a_quoting_error_without_opening_a_tab() {
+    let mut rt = runtime(test_support::demo_data_state());
+    rt.frame(0.0);
+    let orders_tab = rt.state.active_tab_id().expect("orders tab").to_string();
+    rt.update(|s, _| {
+        s.data_tabs.get_mut(&orders_tab).unwrap().columns[1]
+            .foreign_key
+            .as_mut()
+            .unwrap()
+            .schema = "bad\0schema".into();
+    });
+    let (row, col) = (2, 1);
+    let rect = rt
+        .elements()
+        .into_iter()
+        .filter(|e| e.role == "gridcell" && !e.exiting)
+        .nth(row * 10 + col)
+        .expect("grid cell")
+        .rect;
+    let point = (rect[0] + 14.0, rect[1] + rect[3] / 2.0);
+    right_click(&mut rt, point);
+    assert!(rt.find("grid-cell-open-referenced").is_some());
+
+    rt.click("grid-cell-open-referenced");
+    rt.frame(DT);
+    assert_eq!(rt.state.active_tab_id(), Some(orders_tab.as_str()));
+    assert_eq!(rt.state.tabs.tabs(test_support::demo_session_id()).len(), 1);
+    let state = rt.state.data_tabs.get(&orders_tab).expect("data tab");
+    assert!(
+        state
+            .error
+            .as_ref()
+            .is_some_and(|err| err.message.contains("Could not build query")),
+        "build error surfaced: {:?}",
+        state.error
+    );
+}
+
+#[test]
+fn right_click_menu_has_no_referenced_row_item_for_a_non_fk_column() {
+    let mut rt = runtime(test_support::demo_data_state());
+    rt.frame(0.0);
+    // Column c2 is `customer` (text), not a foreign key.
+    let (row, col) = (2, 2);
+    let rect = rt
+        .elements()
+        .into_iter()
+        .filter(|e| e.role == "gridcell" && !e.exiting)
+        .nth(row * 10 + col)
+        .expect("grid cell")
+        .rect;
+    let point = (rect[0] + 14.0, rect[1] + rect[3] / 2.0);
+    right_click(&mut rt, point);
+    assert_eq!(
+        active_data_tab(&rt).selection,
+        Some(GridCoordinate::new(row, col))
+    );
+    assert!(rt.find("grid-cell-copy").is_some(), "menu is open");
+    assert!(
+        rt.find("grid-cell-open-referenced").is_none(),
+        "non-FK cell has no referenced-row item"
+    );
+}
+
+#[test]
 fn inspector_shows_pretty_json_and_copy_copies_the_full_value() {
     let mut rt = runtime(test_support::demo_data_state());
     rt.frame(0.0);

@@ -8,14 +8,18 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use db_core::SortTermInfo;
+use db_core::{ColumnSource, SortTermInfo};
 use rune::{Key, KeyEvent, PointerPress, Tx, WakeKey};
 use rune_kit::TableState;
 
 use crate::data::{
     ACTIVE_CELL_KEY, DataTabState, GridPage, INSPECTOR_DEFAULT_WIDTH, PreparedPage, column_id,
 };
-use crate::grid::{GridColumn, GridCoordinate, GridNavKey, GridNavOptions, move_grid_selection};
+use crate::grid::{
+    GridColumn, GridCoordinate, GridForeignKey, GridNavKey, GridNavOptions, ReferencedRowValue,
+    build_referenced_row_sql, move_grid_selection,
+};
+use crate::manager::DisplayError;
 use crate::sql_tab::ResultKeys;
 use crate::state::AppState;
 
@@ -26,6 +30,8 @@ pub struct ResultGridState {
     pub grid: TableState,
     pub grid_key: String,
     pub columns: Vec<GridColumn>,
+    /// Source table column of each result column, aligned with `columns`.
+    pub sources: Vec<Option<ColumnSource>>,
     pub page: Option<GridPage>,
     pub selection: Option<GridCoordinate>,
     pub inspect: Option<GridCoordinate>,
@@ -51,6 +57,7 @@ impl ResultGridState {
             grid: TableState::new().key(grid_key.clone()),
             grid_key,
             columns: Vec::new(),
+            sources: Vec::new(),
             page: None,
             selection: None,
             inspect: None,
@@ -75,6 +82,7 @@ impl ResultGridState {
             grid: TableState::new().key(grid_key.clone()),
             grid_key,
             columns,
+            sources: Vec::new(),
             page: Some(page),
             selection: None,
             inspect: None,
@@ -92,8 +100,8 @@ impl ResultGridState {
         }
     }
 
-    /// Add PK/FK flags and missing type names to the columns. Cell alignment
-    /// (`page.numeric`) stays as detected from the result itself.
+    /// Add PK/FK flags, missing type names and column sources to the columns.
+    /// Cell alignment (`page.numeric`) stays as detected from the result itself.
     pub fn apply_keys(&mut self, keys: ResultKeys) {
         if keys.columns.len() != self.columns.len() {
             return;
@@ -105,12 +113,17 @@ impl ResultGridState {
                 column.type_name.get_or_insert(data_type);
             }
         }
+        self.sources = if keys.sources.len() == self.columns.len() {
+            keys.sources
+        } else {
+            vec![None; self.columns.len()]
+        };
         self.unique_key = keys.unique_key;
         self.version = self.version.wrapping_add(1);
     }
 
-    /// Replace the rows by a re-run with the same columns. Column layout and
-    /// key metadata stay.
+    /// Replace the rows by a re-run with the same columns. Column layout, key
+    /// metadata and sources stay aligned.
     pub fn replace_page(&mut self, prepared: PreparedPage) {
         self.page = Some(GridPage::from_prepared(prepared, None));
         self.selection = None;
@@ -139,6 +152,107 @@ impl ResultGridState {
             truncated,
         ))
     }
+}
+
+/// Values for the row a foreign key points at, resolved from the clicked Data
+/// tab cell and its partner columns by local column name. Missing, ambiguous,
+/// NULL or server-truncated values make the query unavailable.
+fn data_referenced_row_values(
+    state: &DataTabState,
+    row: usize,
+    col: usize,
+    fk: &GridForeignKey,
+) -> Option<Vec<ReferencedRowValue>> {
+    let page = state.page.as_ref()?;
+    let clicked = state.columns.get(col)?;
+    if row >= page.page_rows() || col >= state.columns.len() {
+        return None;
+    }
+    let clicked_local = clicked.name.as_str();
+    if !fk.pairs.iter().any(|(local, _)| local == clicked_local) {
+        return None;
+    }
+    let mut values = Vec::with_capacity(fk.pairs.len());
+    for (local, _) in &fk.pairs {
+        if local == clicked_local {
+            if page.is_truncated(row, col) {
+                return None;
+            }
+            values.push(ReferencedRowValue {
+                value: Some(state.current_cell_text(row, col)?),
+                type_name: clicked.type_name.clone(),
+            });
+            continue;
+        }
+        let mut matches = state
+            .columns
+            .iter()
+            .enumerate()
+            .filter(|(_, column)| column.name == local.as_str());
+        let (index, partner) = matches.next()?;
+        if matches.next().is_some() || page.is_truncated(row, index) {
+            return None;
+        }
+        values.push(ReferencedRowValue {
+            value: Some(state.current_cell_text(row, index)?),
+            type_name: partner.type_name.clone(),
+        });
+    }
+    Some(values)
+}
+
+/// Values for the row a foreign key points at, resolved from the clicked SQL
+/// result cell and its partner columns by source column in the same source
+/// table. Missing, ambiguous, NULL or server-truncated values make the query
+/// unavailable.
+fn result_referenced_row_values(
+    state: &ResultGridState,
+    row: usize,
+    col: usize,
+    fk: &GridForeignKey,
+) -> Option<Vec<ReferencedRowValue>> {
+    let page = state.page.as_ref()?;
+    let clicked = state.columns.get(col)?;
+    if row >= page.page_rows() || col >= state.columns.len() {
+        return None;
+    }
+    let clicked_source = state.sources.get(col)?.as_ref()?;
+    let clicked_local = clicked_source.column.as_str();
+    if !fk.pairs.iter().any(|(local, _)| local == clicked_local) {
+        return None;
+    }
+    let mut values = Vec::with_capacity(fk.pairs.len());
+    for (local, _) in &fk.pairs {
+        if local == clicked_local {
+            if page.is_truncated(row, col) {
+                return None;
+            }
+            values.push(ReferencedRowValue {
+                value: Some(state.current_cell_text(row, col)?),
+                type_name: clicked.type_name.clone(),
+            });
+            continue;
+        }
+        let mut matches = state
+            .sources
+            .iter()
+            .enumerate()
+            .filter_map(|(index, source)| {
+                let source = source.as_ref()?;
+                (source.table == clicked_source.table && source.column == local.as_str())
+                    .then_some(index)
+            });
+        let index = matches.next()?;
+        if matches.next().is_some() || page.is_truncated(row, index) {
+            return None;
+        }
+        let partner = state.columns.get(index)?;
+        values.push(ReferencedRowValue {
+            value: Some(state.current_cell_text(row, index)?),
+            type_name: partner.type_name.clone(),
+        });
+    }
+    Some(values)
 }
 
 /// Which view owns a rendered result grid.
@@ -337,6 +451,27 @@ impl<'a> GridRef<'a> {
         match self {
             GridRef::Data(state) => state.current_cell_text(row, col),
             GridRef::Sql(state) => state.current_cell_text(row, col),
+        }
+    }
+
+    /// The clicked cell's foreign key and the values of all its column pairs,
+    /// or `None` when the cell is not a usable foreign key.
+    pub fn referenced_row(
+        &self,
+        row: usize,
+        col: usize,
+    ) -> Option<(GridForeignKey, Vec<ReferencedRowValue>)> {
+        match self {
+            GridRef::Data(state) => {
+                let fk = state.columns.get(col)?.foreign_key.clone()?;
+                let values = data_referenced_row_values(state, row, col, &fk)?;
+                Some((fk, values))
+            }
+            GridRef::Sql(state) => {
+                let fk = state.columns.get(col)?.foreign_key.clone()?;
+                let values = result_referenced_row_values(state, row, col, &fk)?;
+                Some((fk, values))
+            }
         }
     }
 
@@ -569,6 +704,52 @@ impl AppState {
         grid.set_copied_until(Some(tx.clock() + 1.2));
         tx.wake_after_key(wake, Duration::from_millis(1200));
         true
+    }
+
+    fn grid_referenced_row_target(
+        &self,
+        owner: &GridOwner,
+    ) -> Option<(uuid::Uuid, GridForeignKey, Vec<ReferencedRowValue>)> {
+        let session_id = match owner {
+            GridOwner::Data(tab_id) => self.data_tabs.get(tab_id).map(|state| state.session_id)?,
+            GridOwner::SqlResult { tab_id, .. } => {
+                self.sql_tabs.get(tab_id).map(|state| state.session_id)?
+            }
+        };
+        let grid = grid_ref(self, owner)?;
+        let selection = grid.selection()?;
+        let (fk, values) = grid.referenced_row(selection.row, selection.col)?;
+        Some((session_id, fk, values))
+    }
+
+    /// Whether the selected cell can open its referenced row (foreign key
+    /// column with all pair values present, untruncated and unambiguous).
+    pub fn grid_can_open_referenced_row(&self, owner: &GridOwner) -> bool {
+        self.grid_referenced_row_target(owner).is_some()
+    }
+
+    /// Open the selected foreign key's referenced row in a new SQL tab of the
+    /// owner's session and run it immediately.
+    pub fn grid_open_referenced_row(&mut self, owner: &GridOwner, tx: &mut Tx) -> bool {
+        let Some((session_id, fk, values)) = self.grid_referenced_row_target(owner) else {
+            return false;
+        };
+        let dialect = self.sql_dialect(session_id);
+        let sql = match build_referenced_row_sql(&fk, &values, dialect) {
+            Ok(sql) => sql,
+            Err(err) => {
+                if let GridOwner::Data(tab_id) = owner {
+                    let message = tf!("grid.error.build_query", cause = err);
+                    if let Some(state) = self.data_tabs.get_mut(tab_id) {
+                        state.error = Some(DisplayError::from_message(message));
+                    }
+                }
+                return false;
+            }
+        };
+        let tab_id = self.tabs.new_sql_tab(session_id, Some(sql), None, true);
+        self.ensure_tab_states();
+        self.sql_run(&tab_id, tx)
     }
 
     pub fn grid_copy_inspector_value(&mut self, owner: &GridOwner, tx: &mut Tx) -> bool {
@@ -830,5 +1011,268 @@ impl AppState {
             }
         }
         changed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::PreparedPage;
+    use crate::grid::GridColumnKeyMeta;
+    use crate::sql_tab::ResultKeys;
+    use db_core::{ResultColumn, ResultSet, RowsPage, TableRef};
+
+    fn composite_fk() -> GridForeignKey {
+        GridForeignKey {
+            schema: "public".into(),
+            table: "customers".into(),
+            column: Some("id".into()),
+            pairs: vec![
+                ("tenant_id".into(), "tenant_id".into()),
+                ("customer_id".into(), "id".into()),
+            ],
+        }
+    }
+
+    fn source(table: &str, column: &str) -> Option<ColumnSource> {
+        Some(ColumnSource {
+            table: TableRef {
+                schema: "public".into(),
+                name: table.into(),
+            },
+            column: column.into(),
+        })
+    }
+
+    fn grid(
+        columns: &[(&str, &str)],
+        rows: &[&[Option<&str>]],
+        truncated: Vec<[u32; 2]>,
+        fk: GridForeignKey,
+        sources: Vec<Option<ColumnSource>>,
+        clicked_col: usize,
+    ) -> ResultGridState {
+        let result_columns = columns
+            .iter()
+            .map(|(name, type_name)| ResultColumn {
+                name: (*name).into(),
+                type_name: Some((*type_name).into()),
+            })
+            .collect();
+        let rows: Vec<Vec<Option<String>>> = rows
+            .iter()
+            .map(|row| row.iter().map(|value| value.map(str::to_string)).collect())
+            .collect();
+        let row_count = rows.len() as u64;
+        let prepared = PreparedPage::from_rows_page(RowsPage {
+            result: ResultSet {
+                columns: result_columns,
+                rows,
+                truncated_cells: truncated,
+                row_count,
+                has_more: false,
+            },
+            offset: 0,
+            limit: row_count as u32,
+            elapsed_ms: 0.0,
+        });
+        let mut grid = ResultGridState::from_prepared(prepared, "grid".into());
+        let mut keys = vec![None; columns.len()];
+        keys[clicked_col] = Some((
+            GridColumnKeyMeta {
+                is_primary_key: false,
+                foreign_key: Some(fk),
+            },
+            "bigint".into(),
+        ));
+        grid.apply_keys(ResultKeys {
+            columns: keys,
+            sources,
+            unique_key: Vec::new(),
+        });
+        grid
+    }
+
+    fn value(text: &str) -> ReferencedRowValue {
+        ReferencedRowValue {
+            value: Some(text.into()),
+            type_name: Some("bigint".into()),
+        }
+    }
+
+    #[test]
+    fn referenced_row_resolves_aliased_composite_partner_by_source() {
+        let grid = grid(
+            &[("cid", "bigint"), ("tenant", "bigint")],
+            &[&[Some("42"), Some("7")]],
+            Vec::new(),
+            composite_fk(),
+            vec![
+                source("orders", "customer_id"),
+                source("orders", "tenant_id"),
+            ],
+            0,
+        );
+        assert_eq!(
+            result_referenced_row_values(&grid, 0, 0, &composite_fk()),
+            Some(vec![value("7"), value("42")])
+        );
+    }
+
+    #[test]
+    fn referenced_row_requires_same_source_partner_once() {
+        // Partner column is only present from another table.
+        let missing = grid(
+            &[("cid", "bigint"), ("tenant", "bigint")],
+            &[&[Some("42"), Some("7")]],
+            Vec::new(),
+            composite_fk(),
+            vec![
+                source("orders", "customer_id"),
+                source("customers", "tenant_id"),
+            ],
+            0,
+        );
+        assert_eq!(
+            result_referenced_row_values(&missing, 0, 0, &composite_fk()),
+            None
+        );
+        // No source at all for the partner.
+        let unsourced = grid(
+            &[("cid", "bigint"), ("tenant", "bigint")],
+            &[&[Some("42"), Some("7")]],
+            Vec::new(),
+            composite_fk(),
+            vec![source("orders", "customer_id"), None],
+            0,
+        );
+        assert_eq!(
+            result_referenced_row_values(&unsourced, 0, 0, &composite_fk()),
+            None
+        );
+
+        // Two result columns map to the same partner source (self-join).
+        let ambiguous = grid(
+            &[("cid", "bigint"), ("t1", "bigint"), ("t2", "bigint")],
+            &[&[Some("42"), Some("7"), Some("9")]],
+            Vec::new(),
+            composite_fk(),
+            vec![
+                source("orders", "customer_id"),
+                source("orders", "tenant_id"),
+                source("orders", "tenant_id"),
+            ],
+            0,
+        );
+        assert_eq!(
+            result_referenced_row_values(&ambiguous, 0, 0, &composite_fk()),
+            None
+        );
+    }
+
+    #[test]
+    fn referenced_row_rejects_null_and_truncated_cells() {
+        let null_partner = grid(
+            &[("cid", "bigint"), ("tenant", "bigint")],
+            &[&[Some("42"), None]],
+            Vec::new(),
+            composite_fk(),
+            vec![
+                source("orders", "customer_id"),
+                source("orders", "tenant_id"),
+            ],
+            0,
+        );
+        assert_eq!(
+            result_referenced_row_values(&null_partner, 0, 0, &composite_fk()),
+            None
+        );
+        let null_clicked = grid(
+            &[("cid", "bigint"), ("tenant", "bigint")],
+            &[&[None, Some("7")]],
+            Vec::new(),
+            composite_fk(),
+            vec![
+                source("orders", "customer_id"),
+                source("orders", "tenant_id"),
+            ],
+            0,
+        );
+        assert_eq!(
+            result_referenced_row_values(&null_clicked, 0, 0, &composite_fk()),
+            None
+        );
+
+        let truncated_partner = grid(
+            &[("cid", "bigint"), ("tenant", "bigint")],
+            &[&[Some("42"), Some("7")]],
+            vec![[0, 1]],
+            composite_fk(),
+            vec![
+                source("orders", "customer_id"),
+                source("orders", "tenant_id"),
+            ],
+            0,
+        );
+        assert_eq!(
+            result_referenced_row_values(&truncated_partner, 0, 0, &composite_fk()),
+            None
+        );
+        let truncated_clicked = grid(
+            &[("cid", "bigint"), ("tenant", "bigint")],
+            &[&[Some("42"), Some("7")]],
+            vec![[0, 0]],
+            composite_fk(),
+            vec![
+                source("orders", "customer_id"),
+                source("orders", "tenant_id"),
+            ],
+            0,
+        );
+        assert_eq!(
+            result_referenced_row_values(&truncated_clicked, 0, 0, &composite_fk()),
+            None
+        );
+    }
+
+    #[test]
+    fn replace_page_keeps_sources_aligned() {
+        let mut grid = grid(
+            &[("cid", "bigint"), ("tenant", "bigint")],
+            &[&[Some("42"), Some("7")]],
+            Vec::new(),
+            composite_fk(),
+            vec![
+                source("orders", "customer_id"),
+                source("orders", "tenant_id"),
+            ],
+            0,
+        );
+        let prepared = PreparedPage::from_rows_page(RowsPage {
+            result: ResultSet {
+                columns: vec![
+                    ResultColumn {
+                        name: "cid".into(),
+                        type_name: Some("bigint".into()),
+                    },
+                    ResultColumn {
+                        name: "tenant".into(),
+                        type_name: Some("bigint".into()),
+                    },
+                ],
+                rows: vec![vec![Some("43".into()), Some("8".into())]],
+                truncated_cells: Vec::new(),
+                row_count: 1,
+                has_more: false,
+            },
+            offset: 0,
+            limit: 1,
+            elapsed_ms: 0.0,
+        });
+        grid.replace_page(prepared);
+        assert_eq!(
+            result_referenced_row_values(&grid, 0, 0, &composite_fk()),
+            Some(vec![value("8"), value("43")])
+        );
     }
 }

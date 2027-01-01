@@ -1398,6 +1398,7 @@ mod tests {
             .expect("rows result");
         grid.apply_keys(ResultKeys {
             columns: vec![None; grid.columns.len()],
+            sources: vec![None; grid.columns.len()],
             unique_key: Vec::new(),
         });
         let after_keys = version(&s);

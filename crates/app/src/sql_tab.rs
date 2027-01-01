@@ -73,6 +73,8 @@ pub struct StatementSource {
 pub struct ResultKeys {
     /// Key flags and data type; `None` is a column without a known source.
     pub columns: Vec<Option<(GridColumnKeyMeta, String)>>,
+    /// Source table column of each result column, aligned with `columns`.
+    pub sources: Vec<Option<ColumnSource>>,
     /// Columns forming the full primary key of the only source table, else empty.
     pub unique_key: Vec<usize>,
 }
@@ -563,6 +565,7 @@ fn result_keys(
 
     ResultKeys {
         columns,
+        sources: sources.to_vec(),
         unique_key,
     }
 }
@@ -1080,7 +1083,7 @@ impl AppState {
             .unwrap_or(true)
     }
 
-    fn sql_dialect(&self, session_id: Uuid) -> SqlDialect {
+    pub(crate) fn sql_dialect(&self, session_id: Uuid) -> SqlDialect {
         self.conn
             .session(session_id)
             .map(|session| session.kind.dialect())

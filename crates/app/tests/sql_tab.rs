@@ -727,6 +727,112 @@ fn result_headers_show_keys_and_fk_link_opens_the_referenced_table() {
     );
 }
 
+fn right_click(rt: &mut Runtime<AppState>, (x, y): (f32, f32)) {
+    rt.secondary_down(x, y);
+    rt.secondary_up(x, y);
+    for _ in 0..30 {
+        rt.frame(DT);
+    }
+}
+
+#[test]
+fn result_cell_menu_queries_the_referenced_row() {
+    let mut state = test_support::fixture();
+    test_support::seed_demo(&mut state);
+    let tab_id = test_support::open_demo_sql_tab(&mut state, "SELECT id, customer_id FROM orders;");
+    let mut rt = run_sql(state, &tab_id);
+    wait_for_keys(&mut rt, &tab_id);
+
+    let (row, col) = (1, 6);
+    let (columns, expected_value) = {
+        let grid = rt
+            .state
+            .sql_tab(&tab_id)
+            .and_then(|st| st.result_grid(0))
+            .expect("rows result");
+        assert_eq!(grid.columns[col].name, "customer_id");
+        assert!(grid.columns[col].foreign_key.is_some());
+        (
+            grid.columns.len(),
+            grid.page
+                .as_ref()
+                .expect("page")
+                .raw(row, col)
+                .expect("cell")
+                .to_string(),
+        )
+    };
+    let expected_sql =
+        format!("SELECT * FROM \"public\".\"customers\" WHERE \"id\" = '{expected_value}';");
+    let rect = rt
+        .elements()
+        .into_iter()
+        .filter(|e| e.role == "gridcell" && !e.exiting)
+        .nth(row * columns + col)
+        .expect("result grid cell")
+        .rect;
+    let point = (rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0);
+
+    right_click(&mut rt, point);
+    {
+        let grid = rt
+            .state
+            .sql_tab(&tab_id)
+            .and_then(|st| st.result_grid(0))
+            .expect("rows result");
+        assert_eq!(
+            grid.selection,
+            Some(nullpunkt_app::grid::GridCoordinate::new(row, col))
+        );
+    }
+    assert!(rt.find("grid-cell-copy").is_some(), "menu is open");
+    assert!(
+        rt.find("grid-cell-open-referenced").is_some(),
+        "FK result cell offers the referenced-row item"
+    );
+
+    rt.click("grid-cell-open-referenced");
+    rt.frame(DT);
+    assert!(rt.state.cell_menu.is_none(), "menu closes after the action");
+    let new_tab = active_tab_id(&rt);
+    assert_ne!(new_tab, tab_id);
+    let session = test_support::demo_session_id();
+    assert_eq!(rt.state.conn.active_session, Some(session));
+    let tab = rt
+        .state
+        .tabs
+        .tabs(session)
+        .iter()
+        .find(|tab| tab.id == new_tab)
+        .expect("new tab in the same session");
+    assert_eq!(tab.kind, TabKind::Sql);
+    assert_eq!(tab.sql.as_deref(), Some(expected_sql.as_str()));
+    assert!(
+        rt.state.sql_tab(&tab_id).is_some(),
+        "source result tab stays open"
+    );
+    let (editor_key, text, started) = {
+        let sql_state = rt.state.sql_tab(&new_tab).expect("new sql tab state");
+        (
+            sql_state.editor_key(),
+            sql_state.edit.text.clone(),
+            sql_state.running || sql_state.outcome.is_some(),
+        )
+    };
+    assert_eq!(text, expected_sql);
+    assert!(started, "the query was started");
+    // The editor gets focus once the new tab's view mounts.
+    for _ in 0..3 {
+        rt.frame(DT);
+    }
+    assert!(
+        rt.elements()
+            .into_iter()
+            .any(|e| e.focused && e.path.contains(&editor_key)),
+        "editor {editor_key} focused"
+    );
+}
+
 #[test]
 fn keys_of_another_run_are_ignored() {
     let mut state = test_support::fixture();
@@ -743,6 +849,7 @@ fn keys_of_another_run_are_ignored() {
             0,
             ResultKeys {
                 columns: vec![None; 6],
+                sources: vec![None; 6],
                 unique_key: vec![3],
             },
         )],

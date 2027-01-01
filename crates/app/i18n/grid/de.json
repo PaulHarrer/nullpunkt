@@ -40,6 +40,7 @@
   "grid.table.copied": "Zelle kopiert",
   "grid.table.cell_menu_a11y": "Zellenaktionen",
   "grid.table.open_referenced": "Referenzierte Tabelle {{schema}}.{{table}} öffnen",
+  "grid.table.query_referenced": "Referenzierte Zeile in {{schema}}.{{table}} abfragen",
   "grid.table.foreign_key_help": "Fremdschlüssel → {{schema}}.{{table}} – zum Öffnen klicken",
   "grid.table.foreign_key_column_help": "Fremdschlüssel → {{schema}}.{{table}}({{column}}) – zum Öffnen klicken",
   "grid.table.sorted_ascending": "Aufsteigend sortiert",

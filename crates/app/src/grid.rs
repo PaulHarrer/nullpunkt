@@ -26,6 +26,98 @@ pub struct GridForeignKey {
     pub schema: String,
     pub table: String,
     pub column: Option<String>,
+    /// Every `(local column, referenced column)` pair of the constraint in
+    /// constraint order. Empty when the constraint's column lists differ in
+    /// length, which makes it unusable for a row query.
+    pub pairs: Vec<(String, String)>,
+}
+
+/// One cell value of a foreign-key row query, with the type name of its
+/// column (needed for MySQL binary and bit literals).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReferencedRowValue {
+    pub value: Option<String>,
+    pub type_name: Option<String>,
+}
+
+/// `SELECT * FROM "schema"."table" WHERE "ref" = 'value' AND ...;` selecting
+/// the row a foreign key points at. Values are string literals except for
+/// MySQL binary columns (`\x<hex>` -> `X'<hex>'`) and bit columns (`b'...'` or
+/// digits -> `b'...'`), chosen by column type.
+pub fn build_referenced_row_sql(
+    foreign_key: &GridForeignKey,
+    values: &[ReferencedRowValue],
+    dialect: SqlDialect,
+) -> Result<String, String> {
+    if foreign_key.pairs.is_empty() || values.len() != foreign_key.pairs.len() {
+        return Err("foreign key columns are incomplete".into());
+    }
+    let mut conditions = Vec::with_capacity(foreign_key.pairs.len());
+    for ((_, referenced), entry) in foreign_key.pairs.iter().zip(values) {
+        let value = entry
+            .value
+            .as_deref()
+            .ok_or_else(|| "referenced key value is NULL".to_string())?;
+        conditions.push(format!(
+            "{} = {}",
+            quote_ident_with(referenced, dialect)?,
+            referenced_row_literal(value, entry.type_name.as_deref(), dialect)?
+        ));
+    }
+    Ok(format!(
+        "SELECT * FROM {} WHERE {};",
+        quote_qualified_with(&foreign_key.schema, &foreign_key.table, dialect)?,
+        conditions.join(" AND ")
+    ))
+}
+
+/// Base MySQL type name without length or modifiers (`binary(16)` ->
+/// `binary`), lowercased.
+fn mysql_type_base(type_name: Option<&str>) -> Option<String> {
+    let type_name = type_name?.trim().to_ascii_lowercase();
+    if type_name.is_empty() {
+        return None;
+    }
+    let base = type_name
+        .split(|c: char| c == '(' || c.is_whitespace())
+        .next()
+        .unwrap_or("")
+        .trim();
+    (!base.is_empty()).then(|| base.to_string())
+}
+
+fn referenced_row_literal(
+    value: &str,
+    type_name: Option<&str>,
+    dialect: SqlDialect,
+) -> Result<String, String> {
+    if dialect == SqlDialect::MySql
+        && let Some(base) = mysql_type_base(type_name)
+    {
+        if matches!(
+            base.as_str(),
+            "binary" | "varbinary" | "tinyblob" | "blob" | "mediumblob" | "longblob"
+        ) {
+            let Some(hex) = value.strip_prefix("\\x") else {
+                return Err("binary value is not hex-prefixed".into());
+            };
+            if !hex.len().is_multiple_of(2) || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                return Err("binary value is not valid hex".into());
+            }
+            return Ok(format!("X'{hex}'"));
+        }
+        if base == "bit" {
+            let bits = value
+                .strip_prefix("b'")
+                .and_then(|inner| inner.strip_suffix('\''))
+                .unwrap_or(value);
+            if bits.is_empty() || !bits.bytes().all(|byte| matches!(byte, b'0' | b'1')) {
+                return Err("bit value is not binary digits".into());
+            }
+            return Ok(format!("b'{bits}'"));
+        }
+    }
+    Ok(sql_string_literal_with(value, dialect))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -657,6 +749,15 @@ pub fn build_column_key_lookup(
         );
     }
     for fk in foreign_keys {
+        let pairs = if fk.columns.len() == fk.referenced_columns.len() {
+            fk.columns
+                .iter()
+                .cloned()
+                .zip(fk.referenced_columns.iter().cloned())
+                .collect()
+        } else {
+            Vec::new()
+        };
         for (index, column_name) in fk.columns.iter().enumerate() {
             let Some(existing) = lookup.get_mut(column_name) else {
                 continue;
@@ -668,6 +769,7 @@ pub fn build_column_key_lookup(
                 schema: fk.referenced_schema.clone(),
                 table: fk.referenced_table.clone(),
                 column: fk.referenced_columns.get(index).cloned(),
+                pairs: pairs.clone(),
             });
         }
     }
@@ -1520,6 +1622,7 @@ mod tests {
             schema: "public".into(),
             table: "customers".into(),
             column: Some("id".into()),
+            pairs: vec![("customer_id".into(), "id".into())],
         };
         assert_eq!(grid_column_key_icon_width(&base), 0.0);
         let pk_col = GridColumn {
@@ -1602,7 +1705,8 @@ mod tests {
                 foreign_key: Some(GridForeignKey {
                     schema: "public".into(),
                     table: "customers".into(),
-                    column: Some("id".into())
+                    column: Some("id".into()),
+                    pairs: vec![("customer_id".into(), "id".into())]
                 })
             })
         );
@@ -1641,7 +1745,8 @@ mod tests {
             Some(GridForeignKey {
                 schema: "s".into(),
                 table: "t".into(),
-                column: Some("b_ref".into())
+                column: Some("b_ref".into()),
+                pairs: Vec::new()
             })
         );
         assert_eq!(
@@ -1649,11 +1754,207 @@ mod tests {
             Some(GridForeignKey {
                 schema: "s".into(),
                 table: "t".into(),
-                column: None
+                column: None,
+                pairs: Vec::new()
             })
         );
         assert!(lookup.get("a").unwrap().is_primary_key);
         assert_eq!(build_column_key_lookup(&columns[..1], &[]).len(), 1);
+    }
+
+    #[test]
+    fn column_key_lookup_carries_composite_key_pairs() {
+        let columns = vec![
+            col("tenant_id", "bigint"),
+            col("customer_id", "bigint"),
+            col("note", "text"),
+        ];
+        let fks = vec![ForeignKeyInfo {
+            name: "fk".into(),
+            columns: vec!["tenant_id".into(), "customer_id".into()],
+            referenced_schema: "public".into(),
+            referenced_table: "customers".into(),
+            referenced_columns: vec!["tenant_id".into(), "id".into()],
+            on_update: "NO ACTION".into(),
+            on_delete: "NO ACTION".into(),
+        }];
+        let lookup = build_column_key_lookup(&columns, &fks);
+        let tenant = lookup
+            .get("tenant_id")
+            .unwrap()
+            .foreign_key
+            .as_ref()
+            .unwrap();
+        assert_eq!(tenant.column.as_deref(), Some("tenant_id"));
+        assert_eq!(
+            tenant.pairs,
+            vec![
+                ("tenant_id".to_string(), "tenant_id".to_string()),
+                ("customer_id".to_string(), "id".to_string()),
+            ]
+        );
+        let customer = lookup
+            .get("customer_id")
+            .unwrap()
+            .foreign_key
+            .as_ref()
+            .unwrap();
+        assert_eq!(customer.column.as_deref(), Some("id"));
+        assert_eq!(customer.pairs, tenant.pairs);
+    }
+
+    fn single_fk(schema: &str, table: &str, local: &str, referenced: &str) -> GridForeignKey {
+        GridForeignKey {
+            schema: schema.into(),
+            table: table.into(),
+            column: Some(referenced.into()),
+            pairs: vec![(local.into(), referenced.into())],
+        }
+    }
+
+    fn value(value: &str, type_name: Option<&str>) -> ReferencedRowValue {
+        ReferencedRowValue {
+            value: Some(value.into()),
+            type_name: type_name.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn referenced_row_sql_selects_single_and_composite_rows() {
+        let fk = single_fk("public", "customers", "customer_id", "id");
+        assert_eq!(
+            build_referenced_row_sql(&fk, &[value("42", Some("bigint"))], SqlDialect::Postgres),
+            Ok("SELECT * FROM \"public\".\"customers\" WHERE \"id\" = '42';".into())
+        );
+
+        let composite = GridForeignKey {
+            schema: "public".into(),
+            table: "customer_accounts".into(),
+            column: Some("tenant_id".into()),
+            pairs: vec![
+                ("tenant_id".into(), "tenant_id".into()),
+                ("customer_id".into(), "id".into()),
+            ],
+        };
+        assert_eq!(
+            build_referenced_row_sql(
+                &composite,
+                &[value("7", Some("bigint")), value("42", Some("bigint"))],
+                SqlDialect::Postgres,
+            ),
+            Ok(
+                "SELECT * FROM \"public\".\"customer_accounts\" WHERE \"tenant_id\" = '7' AND \"id\" = '42';"
+                    .into()
+            )
+        );
+
+        let mut missing = composite.clone();
+        missing.pairs = Vec::new();
+        assert!(build_referenced_row_sql(&missing, &[], SqlDialect::Postgres).is_err());
+        assert!(
+            build_referenced_row_sql(&composite, &[value("7", None)], SqlDialect::Postgres)
+                .is_err()
+        );
+        let null = ReferencedRowValue {
+            value: None,
+            type_name: None,
+        };
+        assert!(
+            build_referenced_row_sql(&fk, std::slice::from_ref(&null), SqlDialect::Postgres)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn referenced_row_sql_quotes_identifiers_and_values_per_dialect() {
+        let fk = single_fk("we\"ird", "cust\"omers", "customer_id", "i\"d");
+        assert_eq!(
+            build_referenced_row_sql(&fk, &[value("O'Brien", Some("text"))], SqlDialect::Postgres),
+            Ok(
+                "SELECT * FROM \"we\"\"ird\".\"cust\"\"omers\" WHERE \"i\"\"d\" = 'O''Brien';"
+                    .into()
+            )
+        );
+
+        let mysql_fk = single_fk("we`ird", "cust`omers", "customer_id", "i`d");
+        assert_eq!(
+            build_referenced_row_sql(
+                &mysql_fk,
+                &[value("a'b\\c", Some("varchar(32)"))],
+                SqlDialect::MySql
+            ),
+            Ok("SELECT * FROM `we``ird`.`cust``omers` WHERE `i``d` = 'a''b\\\\c';".into())
+        );
+    }
+
+    #[test]
+    fn referenced_row_sql_uses_mysql_binary_and_bit_literals_by_type() {
+        for type_name in [
+            "binary",
+            "binary(16)",
+            "varbinary(255)",
+            "tinyblob",
+            "blob",
+            "mediumblob",
+            "longblob",
+        ] {
+            let fk = single_fk("public", "blobs", "blob_id", "id");
+            assert_eq!(
+                build_referenced_row_sql(
+                    &fk,
+                    &[value("\\x00ff", Some(type_name))],
+                    SqlDialect::MySql
+                ),
+                Ok("SELECT * FROM `public`.`blobs` WHERE `id` = X'00ff';".into()),
+                "{type_name}"
+            );
+        }
+
+        let fk = single_fk("public", "flags", "flag_id", "id");
+        assert_eq!(
+            build_referenced_row_sql(&fk, &[value("b'1010'", Some("bit"))], SqlDialect::MySql),
+            Ok("SELECT * FROM `public`.`flags` WHERE `id` = b'1010';".into())
+        );
+        assert_eq!(
+            build_referenced_row_sql(&fk, &[value("1", Some("bit(1)"))], SqlDialect::MySql),
+            Ok("SELECT * FROM `public`.`flags` WHERE `id` = b'1';".into())
+        );
+
+        // Type drives the literal: a text value shaped like hex or bits stays
+        // a string literal, and a bytea value remains a plain PostgreSQL string.
+        assert_eq!(
+            build_referenced_row_sql(&fk, &[value("\\x00ff", Some("text"))], SqlDialect::MySql),
+            Ok("SELECT * FROM `public`.`flags` WHERE `id` = '\\\\x00ff';".into())
+        );
+        assert_eq!(
+            build_referenced_row_sql(&fk, &[value("b'1010'", Some("varchar"))], SqlDialect::MySql),
+            Ok("SELECT * FROM `public`.`flags` WHERE `id` = 'b''1010''';".into())
+        );
+        assert_eq!(
+            build_referenced_row_sql(
+                &fk,
+                &[value("\\x00ff", Some("bytea"))],
+                SqlDialect::Postgres
+            ),
+            Ok("SELECT * FROM \"public\".\"flags\" WHERE \"id\" = '\\x00ff';".into())
+        );
+
+        assert!(
+            build_referenced_row_sql(&fk, &[value("\\x0", Some("binary(8)"))], SqlDialect::MySql)
+                .is_err()
+        );
+        assert!(
+            build_referenced_row_sql(&fk, &[value("\\xzz", Some("blob"))], SqlDialect::MySql)
+                .is_err()
+        );
+        assert!(
+            build_referenced_row_sql(&fk, &[value("hello", Some("binary"))], SqlDialect::MySql)
+                .is_err()
+        );
+        assert!(
+            build_referenced_row_sql(&fk, &[value("b'102'", Some("bit"))], SqlDialect::MySql)
+                .is_err()
+        );
     }
 
     #[test]
