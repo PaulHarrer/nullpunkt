@@ -12,6 +12,9 @@
 //! * checks ~10 s after startup and then every hour, downloads and verifies the
 //!   payload in the background (`UpdaterService` on Rune's task queue) and
 //!   exposes [`UpdateStatus::Ready`] once a staged update is verified;
+//! * staging prewarms the new executable by running it with `--version`, which
+//!   prints [`version_banner`] and exits immediately (no window opens); the
+//!   swap itself only happens after the user clicks Update;
 //! * all service work happens off the UI thread; results arrive through the
 //!   Rune waker / `AppHandle::update` and are applied in `poll`;
 //! * "Restart to Update" (`AppState::restart_to_update`) asks quit consent with
@@ -124,6 +127,16 @@ pub struct UpdaterPoll {
     pub changed: bool,
     /// The update handoff completed and the app should exit (or relaunch).
     pub handoff: Option<HandoffAction>,
+}
+
+/// The `--version` banner printed by this executable, matching what
+/// `rune-update`'s `verify_version_banner` expects:
+/// `<slug> <version> (<channel>)`. Available on all platforms.
+pub fn version_banner() -> String {
+    format!(
+        "{APP_SLUG} {} ({RELEASE_CHANNEL})",
+        env!("CARGO_PKG_VERSION")
+    )
 }
 
 /// Returns the compiled-in Ed25519 public key, or `None` when the build did not

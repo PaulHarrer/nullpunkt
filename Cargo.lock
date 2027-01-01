@@ -1906,7 +1906,7 @@ dependencies = [
 
 [[package]]
 name = "nullpunkt"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "dirs",
  "embed-resource",
@@ -1929,7 +1929,7 @@ dependencies = [
 
 [[package]]
 name = "nullpunkt-app-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "dirs",
@@ -1949,7 +1949,7 @@ dependencies = [
 
 [[package]]
 name = "nullpunkt-db-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "argon2",
  "async-trait",

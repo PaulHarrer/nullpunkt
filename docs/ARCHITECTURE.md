@@ -589,8 +589,12 @@ OpenSSL/aws-lc enters the dependency tree).
   install folder and relaunches the replacement. In the app, `App::on_ready`
   attaches the `AppHandle` and `begin_startup` starts `UpdaterService` off the
   UI thread (store and helper files in `<config>/updates/`): it checks ~10 s
-  after startup and then hourly, downloads and verifies in the background, and
-  exposes `UpdateStatus` (`Idle`, `Checking`, `Downloading`, `Ready`,
+  after startup and then hourly, downloads and verifies in the background. As
+  part of staging the updater prewarms the new executable by running it with
+  `--version`; `main` handles that first argument by printing the banner
+  (`nullpunkt <version> (stable)`) and exiting without a window, and the swap
+  itself happens only after the user clicks Update. It then exposes
+  `UpdateStatus` (`Idle`, `Checking`, `Downloading`, `Ready`,
   `Installing`, `Error`) on `AppState`. `AppState::restart_to_update(tx)`
   calls `UpdaterService::install()`, which requests quit consent through
   `AppHandle::request_quit_then(QuitReason::Update, ..)` and
